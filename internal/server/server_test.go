@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -22,7 +23,7 @@ type fake struct {
 	noExtCode  int // HTTP status if extensions is empty; default 404
 	queue      []string
 	deleted    string
-	reports    int
+	reports    []string
 	calls      []string
 }
 
@@ -67,7 +68,8 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		reply(`,"` + key + `":{"entry":[` + strings.Join(e, ",") + `]}`)
 	case "reportPlayback":
-		f.reports++
+		f.reports = append(f.reports, strings.Join([]string{r.Header.Get("X-ND-Client-Unique-Id"),
+			r.Form.Get("mediaId"), r.Form.Get("state"), r.Form.Get("positionMs"), r.Form.Get("ignoreScrobble")}, " "))
 		reply("")
 	case "stream":
 		w.Header().Set("Content-Type", "audio/mpeg")
@@ -166,8 +168,12 @@ func TestHandoff(t *testing.T) {
 			if late.Conflict == nil || late.Conflict.Reason != "moved" || late.Conflict.MovedTo != "b" {
 				t.Fatalf("%+v", late)
 			}
-			if want := map[bool]int{true: 1, false: 0}[ext != ""]; f.reports != want {
-				t.Fatalf("reports %d, want %d", f.reports, want)
+			var want []string
+			if ext != "" {
+				want = []string{"a x paused 42000 "}
+			}
+			if !slices.Equal(f.reports, want) {
+				t.Fatalf("reports %q, want %q", f.reports, want)
 			}
 		})
 	}

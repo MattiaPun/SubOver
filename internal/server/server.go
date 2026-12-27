@@ -199,6 +199,7 @@ func (s *Server) prepare(r *http.Request) (*request, error) {
 	}
 
 	c := newCaller(s.up, r)
+	c.setDevice(id)
 	name, err := c.authenticate(r.Context())
 	if err != nil {
 		return nil, err

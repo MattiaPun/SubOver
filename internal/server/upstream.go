@@ -90,6 +90,10 @@ func newCaller(up *upstream, r *http.Request) *caller {
 	return c
 }
 
+// setDevice lets Navidrome tell devices with the same client apart. Other
+// servers ignore the header.
+func (c *caller) setDevice(id string) { c.header.Set("X-ND-Client-Unique-Id", id) }
+
 func (c *caller) call(ctx context.Context, endpoint string, params url.Values) (*upstreamResponse, error) {
 	form := url.Values{}
 	for k, v := range params {
