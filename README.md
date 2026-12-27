@@ -2,6 +2,9 @@
 
 SubOver is a lightweight proxy that brings "Listen here" to Subsonic-compatible servers like Navidrome. Start an album on your laptop, pick it up on another device, and SubOver hands over the queue, the track, and the exact position while the first device pauses.
 
+> [!NOTE]
+> SubOver is a proof of concept for `playbackHandoff`, a proposed OpenSubsonic extension. It exists so people can try the idea. The goal is to have servers support it themselves, so SubOver won't be maintained long term.
+
 ## Key Features
 
 * **Playback Handoff**: Move the full queue and current position from one device to another
@@ -24,7 +27,7 @@ Clients connect to SubOver instead of directly to your server. Handoff needs sup
 
 | Client                                          | Handoff                              |
 |-------------------------------------------------|--------------------------------------|
-| [SubTUI](https://github.com/MattiaPun/SubTUI)   | Yes                                  |
+| [SubTUI](https://github.com/MattiaPun/SubTUI)   | Yes, on the [`feat/subover-handoff`](https://github.com/MattiaPun/SubTUI/tree/feat/subover-handoff) branch |
 | Other Subsonic clients                          | No, but everything else keeps working |
 
 Want to add support to your own client? Check out the **[protocol documentation](./docs/protocol.md)**.
@@ -99,17 +102,9 @@ SubOver is tested with Navidrome 0.66.0. It should work with other OpenSubsonic 
 * SubOver doesn't do TLS. Put it behind a reverse proxy like Caddy or Traefik if you expose it to the internet.
 * Don't add SubOver to Navidrome's trusted sources for external authentication. Client headers are passed through, so anyone could log in as any user.
 
-## Contributing
+## Feedback
 
-Contributions are welcome! There are several ways to help:
-
-- **Feature Requests** — Open an [issue](https://github.com/MattiaPun/SubOver/issues) to suggest new features or improvements
-- **Client Support** — Add handoff to your favorite client using the [protocol documentation](./docs/protocol.md)
-- **Code Contributions** — Fork the repo, make your changes, and submit a pull request. Please use [Conventional Commit Messages](https://www.conventionalcommits.org/en/v1.0.0/)
-
-## Sponsor
-
-If you enjoy using SubOver, please consider [sponsoring](https://github.com/sponsors/MattiaPun) the project to support its development.
+Tried it with another server, or added handoff to a client? Open an [issue](https://github.com/MattiaPun/SubOver/issues) and tell me how it went. Bug reports and feedback on the [protocol](./docs/protocol.md) are welcome too.
 
 ## License
 
