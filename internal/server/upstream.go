@@ -249,6 +249,19 @@ func (c *caller) saveQueue(ctx context.Context, ids []string, index int, positio
 	return err
 }
 
+// stop ends the now-playing entry of a device that lost its playback. The play
+// is not counted, because the track continues on another device.
+func (c *caller) stop(ctx context.Context, deviceID, trackID string, position int64) error {
+	old := *c
+	old.header = c.header.Clone()
+	old.setDevice(deviceID)
+	_, err := old.call(ctx, "reportPlayback", url.Values{
+		"mediaId": {trackID}, "mediaType": {"song"}, "state": {session.Stopped},
+		"positionMs": {strconv.FormatInt(position, 10)}, "ignoreScrobble": {"true"},
+	})
+	return err
+}
+
 func (c *caller) loadQueue(ctx context.Context) ([]json.RawMessage, error) {
 	if c.caps["indexBasedQueue"] {
 		res, err := c.call(ctx, "getPlayQueueByIndex", nil)

@@ -373,9 +373,12 @@ func (s *Server) claim(w http.ResponseWriter, r *request) error {
 	}
 
 	var entries []json.RawMessage
+	var track string
+	var stoppedAt int64
 	view, err := r.user.Claim(r.device, from, epoch, func(ids []string, index int, position int64) (session.Resolved, error) {
 		var res session.Resolved
 		var err error
+		track, stoppedAt = ids[index], position
 		entries, res, err = r.caller.resolve(r.Context(), ids, index, position)
 		return res, err
 	})
@@ -384,6 +387,13 @@ func (s *Server) claim(w http.ResponseWriter, r *request) error {
 	}
 
 	slog.Info("playback moved", "from", from, "to", r.device.ID)
+	if from != r.device.ID && r.caller.caps["playbackReport"] {
+		// The move is done, so finish this even if the client disconnects.
+		if err := r.caller.stop(context.WithoutCancel(r.Context()), from, track, stoppedAt); err != nil {
+			slog.Warn("could not end now playing on the old device", "error", err)
+		}
+	}
+
 	s.writeOK(w, map[string]any{"playbackSession": struct {
 		session.View
 		Entry []json.RawMessage `json:"entry"`

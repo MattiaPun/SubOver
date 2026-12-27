@@ -170,7 +170,7 @@ func TestHandoff(t *testing.T) {
 			}
 			var want []string
 			if ext != "" {
-				want = []string{"a x paused 42000 "}
+				want = []string{"a x paused 42000 ", "a x stopped 42000 true"}
 			}
 			if !slices.Equal(f.reports, want) {
 				t.Fatalf("reports %q, want %q", f.reports, want)
