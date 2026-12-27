@@ -213,6 +213,16 @@ func (u *User) notify() {
 	}
 }
 
+func (u *User) othersHavePlayback(d *device) bool {
+	for _, o := range u.devices {
+		if o != d && o.Playback != nil {
+			return true
+		}
+	}
+
+	return false
+}
+
 func (d *device) check(epoch int64) error {
 	switch {
 	case d.Playback != nil && d.Playback.Epoch == epoch:
@@ -229,7 +239,9 @@ func (d *device) check(epoch int64) error {
 // Save replaces the queue of a device. Epoch 0 starts a new playback. A nil
 // position keeps the current position if the current track did not change.
 // An empty queue ends the playback and returns a nil view. store runs before
-// the change is committed; if it fails, nothing changes.
+// the change is committed; if it fails, nothing changes. It is skipped for an
+// empty queue while another device has a playback, because all devices share
+// the queue upstream.
 func (u *User) Save(info Info, epoch int64, queue []string, index int, position *int64,
 	store func(position int64) error) (*View, error) {
 	u.mu.Lock()
@@ -258,8 +270,10 @@ func (u *User) Save(info Info, epoch int64, queue []string, index int, position 
 		next.PositionMs = *position
 	}
 
-	if err := store(next.PositionMs); err != nil {
-		return nil, err
+	if len(queue) > 0 || !u.othersHavePlayback(d) {
+		if err := store(next.PositionMs); err != nil {
+			return nil, err
+		}
 	}
 
 	defer u.notify()

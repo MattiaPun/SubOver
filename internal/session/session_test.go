@@ -145,6 +145,22 @@ func TestClaimMovesOnlyTheExpectedPlayback(t *testing.T) {
 	}
 }
 
+func TestEndingKeepsSharedQueueOfOtherDevices(t *testing.T) {
+	_, _, u := setup()
+	stored := 0
+	store := func(int64) error { stored++; return nil }
+	av := must[*View](t)(u.Save(a, 0, []string{"x"}, 0, nil, ok))
+	bv := must[*View](t)(u.Save(b, 0, []string{"y"}, 0, nil, ok))
+	must[*View](t)(u.Save(a, av.Epoch, nil, 0, nil, store))
+	if s := must[Snapshot](t)(u.Snapshot(a)); stored != 0 || len(s.Sessions) != 1 {
+		t.Fatalf("stored %d, %+v", stored, s)
+	}
+	must[*View](t)(u.Save(b, bv.Epoch, nil, 0, nil, store))
+	if stored != 1 {
+		t.Fatal("the last device must clear the queue")
+	}
+}
+
 func TestConcurrentClaimsLeaveOneOwner(t *testing.T) {
 	_, _, u := setup()
 	must[*View](t)(u.Save(a, 0, []string{"x"}, 0, nil, ok))
