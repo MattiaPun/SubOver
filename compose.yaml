@@ -1,6 +1,6 @@
 services:
   subover:
-    build: .
+    image: ghcr.io/mattiapun/subover:latest
     restart: unless-stopped
     ports:
       - "4534:4534"

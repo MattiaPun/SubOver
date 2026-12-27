@@ -31,3 +31,6 @@ go.work.sum
 # Binary and local state
 /subover
 state.json
+
+# GoReleaser output
+/dist

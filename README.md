@@ -35,7 +35,7 @@ Want to add support to your own client? Check out the **[protocol documentation]
 
 ```bash
 git clone https://github.com/MattiaPun/SubOver.git && cd SubOver
-SUBOVER_UPSTREAM=http://192.168.1.10:4533 docker compose up -d --build
+SUBOVER_UPSTREAM=http://192.168.1.10:4533 docker compose up -d
 ```
 
 Or run it next to Navidrome:
@@ -51,7 +51,7 @@ services:
     restart: unless-stopped
 
   subover:
-    build: https://github.com/MattiaPun/SubOver.git
+    image: ghcr.io/mattiapun/subover:latest
     user: "1000:1000"
     depends_on:
       - navidrome
@@ -68,8 +68,9 @@ Create the `navidrome` and `subover` folders before the first start. Otherwise D
 
 ### Other Methods
 
-| Method           | Command                                                                              |
+| Method           | How                                                                                  |
 |------------------|--------------------------------------------------------------------------------------|
+| **Binary**       | Download it for Linux, macOS or FreeBSD from the [releases page](https://github.com/MattiaPun/SubOver/releases) |
 | **Go Toolchain** | `go install github.com/MattiaPun/SubOver@latest`                                     |
 | **From Source**  | `git clone https://github.com/MattiaPun/SubOver.git && cd SubOver && go build -o subover .` |
 
