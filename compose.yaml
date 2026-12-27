@@ -1,0 +1,13 @@
+services:
+  subover:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "4534:4534"
+    environment:
+      SUBOVER_UPSTREAM: ${SUBOVER_UPSTREAM:?set to your OpenSubsonic server URL, e.g. http://navidrome:4533}
+    volumes:
+      - subover:/data
+
+volumes:
+  subover:
