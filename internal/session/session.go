@@ -318,8 +318,9 @@ type Resolved struct {
 
 // Claim moves the playback of device from to the calling device. Ownership
 // moves only if resolve succeeds. Claiming from itself renews the epoch, which
-// lets a restarted client continue its own playback.
-func (u *User) Claim(info Info, from string,
+// lets a restarted client continue its own playback. If epoch is not 0, only
+// the playback with that epoch is moved.
+func (u *User) Claim(info Info, from string, epoch int64,
 	resolve func(queue []string, index int, position int64) (Resolved, error)) (View, error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -329,6 +330,12 @@ func (u *User) Claim(info Info, from string,
 	}
 
 	src := u.devices[from]
+	if src != nil && epoch != 0 {
+		if err := src.check(epoch); err != nil {
+			return View{}, err
+		}
+	}
+
 	if src == nil || src.Playback == nil {
 		return View{}, ErrNoSession
 	}

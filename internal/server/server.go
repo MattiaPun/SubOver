@@ -230,10 +230,10 @@ func (r *request) int(name string) (int64, error) {
 	return n, nil
 }
 
-func (r *request) epoch() (int64, error) {
-	n, err := r.int("epoch")
+func (r *request) epoch(name string) (int64, error) {
+	n, err := r.int(name)
 	if err == nil && n == 0 {
-		err = &apiError{10, "epoch must be positive"}
+		err = &apiError{10, name + " must be positive"}
 	}
 
 	return n, err
@@ -263,7 +263,7 @@ func (s *Server) saveQueue(w http.ResponseWriter, r *request) error {
 	var position *int64
 	var err error
 	if r.Form.Has("epoch") {
-		if epoch, err = r.epoch(); err != nil {
+		if epoch, err = r.epoch("epoch"); err != nil {
 			return err
 		}
 	}
@@ -305,7 +305,7 @@ func (s *Server) saveQueue(w http.ResponseWriter, r *request) error {
 }
 
 func (s *Server) report(w http.ResponseWriter, r *request) error {
-	epoch, err := r.epoch()
+	epoch, err := r.epoch("epoch")
 	if err != nil {
 		return err
 	}
@@ -363,8 +363,16 @@ func (s *Server) claim(w http.ResponseWriter, r *request) error {
 		return &apiError{10, "fromDeviceId is required"}
 	}
 
+	var epoch int64
+	var err error
+	if r.Form.Has("fromEpoch") {
+		if epoch, err = r.epoch("fromEpoch"); err != nil {
+			return err
+		}
+	}
+
 	var entries []json.RawMessage
-	view, err := r.user.Claim(r.device, from, func(ids []string, index int, position int64) (session.Resolved, error) {
+	view, err := r.user.Claim(r.device, from, epoch, func(ids []string, index int, position int64) (session.Resolved, error) {
 		var res session.Resolved
 		var err error
 		entries, res, err = r.caller.resolve(r.Context(), ids, index, position)

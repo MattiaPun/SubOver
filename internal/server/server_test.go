@@ -152,7 +152,10 @@ func TestHandoff(t *testing.T) {
 			f.mu.Lock()
 			f.deleted, f.queue = "y", []string{"legacy"} // legacy client wrote, one track deleted
 			f.mu.Unlock()
-			got := post(t, srv, "claimPlayback", "deviceId=b&fromDeviceId=a")
+			if r := post(t, srv, "claimPlayback", "deviceId=b&fromDeviceId=a&fromEpoch=1"); r.Conflict == nil || r.Conflict.Reason != "superseded" {
+				t.Fatalf("%+v", r)
+			}
+			got := post(t, srv, "claimPlayback", "deviceId=b&fromDeviceId=a&fromEpoch="+epoch)
 			if got.Status != "ok" || got.Session.CurrentIndex != 1 || got.Session.PositionMs != 42000 ||
 				got.Session.State != "paused" || len(got.Session.Entry) != 2 || got.Session.Entry[1].Title != "T" {
 				t.Fatalf("%+v", got)
@@ -196,6 +199,7 @@ func TestRejects(t *testing.T) {
 		{"savePlayQueueByIndex", "deviceId=a&id=x&currentIndex=0&epoch=0", 10},
 		{"reportPlayback", "deviceId=a&mediaId=x&mediaType=song&positionMs=1&state=playing", 10},
 		{"claimPlayback", "deviceId=a&fromDeviceId=nobody", 70},
+		{"claimPlayback", "deviceId=a&fromDeviceId=b&fromEpoch=0", 10},
 		{"savePlayQueue", "deviceId=a&id=x", 0},
 	} {
 		if r := post(t, srv, c.endpoint, c.query); r.Error == nil || r.Error.Code != c.code {

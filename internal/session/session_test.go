@@ -53,7 +53,7 @@ func TestMoveBackAndForthRejectsEveryOldEpoch(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.t = c.t.Add(4 * time.Second)
-	b1 := must[View](t)(u.Claim(b, "a", keep))
+	b1 := must[View](t)(u.Claim(b, "a", 0, keep))
 	if b1.PositionMs != 54_000 || b1.TrackID != "y" || b1.State != Starting {
 		t.Fatalf("bad claim: %+v", b1)
 	}
@@ -61,7 +61,7 @@ func TestMoveBackAndForthRejectsEveryOldEpoch(t *testing.T) {
 	if got := reason(t, err); got != "moved" {
 		t.Fatal(got)
 	}
-	a2 := must[View](t)(u.Claim(a, "b", keep))
+	a2 := must[View](t)(u.Claim(a, "b", 0, keep))
 	// The case deviceId alone cannot catch: a is owner again, the write is old.
 	_, err = u.Save(a, a1.Epoch, []string{"old"}, 0, nil, ok)
 	if got := reason(t, err); got != "moved" && got != "superseded" {
@@ -102,7 +102,7 @@ func TestPosition(t *testing.T) {
 	if err != nil || applied || late.PositionMs != 0 {
 		t.Fatalf("late report applied: %+v %v", late, err)
 	}
-	got := must[View](t)(u.Claim(b, "a", func(q []string, i int, _ int64) (Resolved, error) {
+	got := must[View](t)(u.Claim(b, "a", 0, func(q []string, i int, _ int64) (Resolved, error) {
 		return Resolved{Queue: []string{"x"}, CurrentIndex: 0}, nil
 	}))
 	if got.PositionMs != 0 || got.TrackID != "x" {
@@ -114,7 +114,7 @@ func TestFailedUpstreamChangesNothing(t *testing.T) {
 	_, _, u := setup()
 	v := must[*View](t)(u.Save(a, 0, []string{"x"}, 0, nil, ok))
 	down := errors.New("down")
-	if _, err := u.Claim(b, "a", func([]string, int, int64) (Resolved, error) { return Resolved{}, down }); err != down {
+	if _, err := u.Claim(b, "a", 0, func([]string, int, int64) (Resolved, error) { return Resolved{}, down }); err != down {
 		t.Fatal(err)
 	}
 	if _, err := u.Save(a, v.Epoch, []string{"q"}, 0, nil, func(int64) error { return down }); err != down {
@@ -122,6 +122,26 @@ func TestFailedUpstreamChangesNothing(t *testing.T) {
 	}
 	if got, applied, err := u.Report(a, v.Epoch, "x", Playing, 5, 1); err != nil || !applied || got.TrackID != "x" {
 		t.Fatalf("%+v %v", got, err)
+	}
+}
+
+func TestClaimMovesOnlyTheExpectedPlayback(t *testing.T) {
+	_, _, u := setup()
+	seen := must[*View](t)(u.Save(a, 0, []string{"x"}, 0, nil, ok))
+	now := must[*View](t)(u.Save(a, 0, []string{"y"}, 0, nil, ok))
+	_, err := u.Claim(b, "a", seen.Epoch, keep)
+	if got := reason(t, err); got != "superseded" {
+		t.Fatal(got)
+	}
+	if s := must[Snapshot](t)(u.Snapshot(a)); len(s.Sessions) != 1 || s.Sessions[0].Epoch != now.Epoch || s.Moved != nil {
+		t.Fatalf("rejected claim changed something: %+v", s)
+	}
+	if v := must[View](t)(u.Claim(b, "a", now.Epoch, keep)); v.TrackID != "y" {
+		t.Fatalf("%+v", v)
+	}
+	_, err = u.Claim(b, "a", now.Epoch, keep) // retry after a lost response
+	if got := reason(t, err); got != "moved" {
+		t.Fatal(got)
 	}
 }
 
@@ -133,7 +153,7 @@ func TestConcurrentClaimsLeaveOneOwner(t *testing.T) {
 	won := 0
 	for i := range 20 {
 		wg.Go(func() {
-			if _, err := u.Claim(Info{ID: strconv.Itoa(i)}, "a", keep); err == nil {
+			if _, err := u.Claim(Info{ID: strconv.Itoa(i)}, "a", 0, keep); err == nil {
 				mu.Lock()
 				won++
 				mu.Unlock()
@@ -152,7 +172,7 @@ func TestStateSurvivesRestart(t *testing.T) {
 	c, m, u := setup()
 	path := filepath.Join(t.TempDir(), "state.json")
 	old := must[*View](t)(u.Save(a, 0, []string{"x"}, 0, nil, ok))
-	moved := must[View](t)(u.Claim(b, "a", keep))
+	moved := must[View](t)(u.Claim(b, "a", 0, keep))
 	if err := m.SaveFile(path, false); err != nil {
 		t.Fatal(err)
 	}

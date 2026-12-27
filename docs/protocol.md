@@ -87,13 +87,20 @@ Returns all playbacks of the user. Use it to fill a device picker, or poll it if
 
 ### `claimPlayback`
 
-Moves a playback to the calling device. Parameter: `fromDeviceId`.
+Moves a playback to the calling device.
+
+| Parameter | Required | Meaning |
+|---|---|---|
+| `fromDeviceId` | yes | device to take the playback from |
+| `fromEpoch` | no | `epoch` of the playback the user picked, from `getPlaybackSessions` or an event; recommended |
+
+With `fromEpoch`, the claim fails with a `playbackConflict` if the source device has started or lost a playback since then. Nothing moves in that case. Refresh the list and let the user pick again. Without it, the current playback of the source device is moved, whatever it is. Track changes within the same queue keep the epoch, so they don't cause a conflict.
 
 The response contains `playbackSession` with the fields shown above, plus `entry`: the full queue as OpenSubsonic song objects. The queue and index can differ from the source if tracks were deleted from the library. Any playback the calling device already had is replaced.
 
 The returned `state` tells you what to do: `starting` means begin playing at `positionMs`; `paused` means load the track there and stay paused.
 
-If the call fails, nothing moved and the source device keeps playing. If the response was lost, call it again. If that returns code 70, the first call succeeded; claim with your own ID as `fromDeviceId` to get the playback with a new epoch. A restarted client can use the same method to continue its own earlier playback.
+If the call fails, nothing moved and the source device keeps playing. If the response was lost, call it again. If that returns code 70, or a conflict with your own ID as `movedToDeviceId`, the first call succeeded; claim with your own ID as `fromDeviceId` and without `fromEpoch` to get the playback with a new epoch. A restarted client can use the same method to continue its own earlier playback.
 
 ### `playbackEvents`
 
@@ -127,7 +134,7 @@ A device must pause immediately and stop writing with its epoch in either case:
 | `superseded` | Ignore. The write belonged to an earlier playback of this device. |
 | `unknown` | SubOver lost its state. Keep playing, and call `savePlayQueueByIndex` without `epoch` and with the current `position` to register again. |
 
-Ignore any conflict for a request whose epoch is no longer the current one.
+Ignore any conflict for a request whose epoch is no longer the current one. A conflict on `claimPlayback` is about the source device, so it never means that the calling device lost its own playback.
 
 ## Try it with curl
 
@@ -143,7 +150,7 @@ curl "$B/savePlayQueueByIndex" -d "$A&deviceId=laptop&deviceName=Laptop&id=TRACK
 curl "$B/reportPlayback" -d "$A&deviceId=laptop&epoch=EPOCH&mediaId=TRACK1&mediaType=song&positionMs=5000&state=playing&ignoreScrobble=true"
 
 # Phone takes over; terminal 1 shows "moved"
-curl "$B/claimPlayback" -d "$A&deviceId=phone&deviceName=Phone&fromDeviceId=laptop"
+curl "$B/claimPlayback" -d "$A&deviceId=phone&deviceName=Phone&fromDeviceId=laptop&fromEpoch=EPOCH"
 
 # The laptop's old epoch is now rejected
 curl "$B/reportPlayback" -d "$A&deviceId=laptop&epoch=EPOCH&mediaId=TRACK1&mediaType=song&positionMs=9000&state=playing"
